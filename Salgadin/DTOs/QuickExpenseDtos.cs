@@ -21,4 +21,18 @@ namespace Salgadin.DTOs
         public string Category { get; set; } = string.Empty;
         public int Count { get; set; }
     }
+
+    /// <summary>Um habito: gasto pequeno que se repete, com a projecao no ritmo atual.</summary>
+    public class ExpenseHabitDto
+    {
+        public string Description { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+        public int Occurrences { get; set; }
+        public decimal Total { get; set; }
+        public decimal AverageTicket { get; set; }
+        public int ThisMonthCount { get; set; }
+        public decimal ThisMonthTotal { get; set; }
+        public decimal MonthlyAverage { get; set; }
+        public decimal YearlyProjection { get; set; }
+    }
 }

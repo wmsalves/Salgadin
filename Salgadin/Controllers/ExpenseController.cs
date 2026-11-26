@@ -69,6 +69,14 @@ namespace Salgadin.Controllers
             return Ok(frequent);
         }
 
+        /// <summary>Habitos de pequenos gastos e quanto custam por ano no ritmo atual.</summary>
+        [HttpGet("habits")]
+        public async Task<IActionResult> GetHabits([FromQuery] int limit = 3, [FromQuery] DateTime? today = null)
+        {
+            var habits = await _quickExpenseService.GetHabitsAsync(limit, today);
+            return Ok(habits);
+        }
+
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateExpenseDto dto)
         {
