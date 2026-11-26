@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { AxiosError } from "axios";
 import { Loader2, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useSearchParams } from "react-router-dom";
 import { statusMotion } from "../../lib/motion";
 
 import { formatApiDate } from "../../lib/dates";
@@ -52,6 +53,17 @@ export function QuickEntry({ onChange }: QuickEntryProps) {
       .then(setFrequent)
       .catch((err) => console.error("Falha ao carregar gastos frequentes:", err));
   }, []);
+
+  // Atalho do app instalado ("Registrar gasto"): /dashboard?registrar=1
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get("registrar") !== "1") return;
+    inputRef.current?.focus();
+    inputRef.current?.scrollIntoView({ block: "center" });
+    const next = new URLSearchParams(searchParams);
+    next.delete("registrar");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     loadFrequent();

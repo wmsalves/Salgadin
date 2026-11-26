@@ -86,3 +86,21 @@ export const countExpenses = async (): Promise<number> => {
   });
   return response.data.totalCount ?? 0;
 };
+
+export interface ExpenseHabit {
+  description: string;
+  category: string;
+  occurrences: number;
+  total: number;
+  averageTicket: number;
+  thisMonthCount: number;
+  thisMonthTotal: number;
+  monthlyAverage: number;
+  yearlyProjection: number;
+}
+
+/** Hábitos de pequenos gastos (últimos 90 dias) e quanto custam por ano no ritmo atual. */
+export const getExpenseHabits = async (today: string, limit = 3): Promise<ExpenseHabit[]> => {
+  const response = await api.get<ExpenseHabit[]>("/expense/habits", { params: { limit, today } });
+  return response.data;
+};

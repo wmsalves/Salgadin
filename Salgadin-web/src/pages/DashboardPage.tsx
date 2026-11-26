@@ -51,6 +51,7 @@ import { ConfirmActionModal } from "../components/ConfirmActionModal";
 import { EmptyState } from "../components/EmptyState";
 import { MonthOverview } from "../components/dashboard/MonthOverview";
 import { QuickEntry } from "../components/dashboard/QuickEntry";
+import { CoxinhaEffect } from "../components/dashboard/CoxinhaEffect";
 import { OnboardingFlow } from "../components/dashboard/OnboardingFlow";
 import { RecentActivity } from "../components/dashboard/RecentActivity";
 import { buildMonthSummary } from "../lib/monthSummary";
@@ -296,6 +297,7 @@ export default function DashboardPage() {
   const [isDeletingIncome, setIsDeletingIncome] = useState(false);
   const [isFabOpen, setIsFabOpen] = useState(false);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [cashflowViewMode, setCashflowViewMode] =
     useState<CashflowViewMode>("balance");
@@ -327,6 +329,7 @@ export default function DashboardPage() {
       setGoals(goalsData);
       setAlerts(alertsData);
       setRecurringSchedules(recurringData);
+      setDataVersion((version) => version + 1);
     } catch (err) {
       console.error("Falha ao buscar dados do dashboard:", err);
       setError(
@@ -727,6 +730,8 @@ export default function DashboardPage() {
           setIsAddIncomeModalOpen(true);
         }}
       />
+
+      {hasFinancialData && <CoxinhaEffect refreshKey={dataVersion} />}
 
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex min-h-[540px] flex-col rounded-2xl border border-border bg-surface p-6 soft-hover sm:min-h-[620px] xl:col-span-2">
