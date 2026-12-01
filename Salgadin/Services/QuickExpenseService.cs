@@ -12,12 +12,21 @@ namespace Salgadin.Services
 
         /// <summary>Gastos avulsos que o usuario mais repete nos ultimos 90 dias.</summary>
         Task<IReadOnlyList<FrequentExpenseDto>> GetFrequentAsync(int limit);
+
+        /// <summary>
+        /// Habitos (gastos pequenos repetidos) dos ultimos 90 dias, com quanto
+        /// custam por mes e por ano se o ritmo continuar.
+        /// </summary>
+        Task<IReadOnlyList<ExpenseHabitDto>> GetHabitsAsync(int limit, DateTime? todayUtc = null);
     }
 
     public class QuickExpenseService : IQuickExpenseService
     {
         private const int FrequentWindowDays = 90;
         private const int MaxFrequent = 8;
+        private const int MinHabitOccurrences = 3;
+        private const decimal SmallExpenseLimit = 50m;
+        private const decimal DaysPerMonth = 30.44m;
 
         private static readonly Dictionary<string, int> RelativeDays = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -110,6 +119,65 @@ namespace Salgadin.Services
                     };
                 })
                 .OrderByDescending(f => f.Count)
+                .Take(limit)
+                .ToList();
+        }
+
+        public async Task<IReadOnlyList<ExpenseHabitDto>> GetHabitsAsync(int limit, DateTime? todayUtc = null)
+        {
+            var userId = _userContext.GetUserId();
+            limit = Math.Clamp(limit, 1, MaxFrequent);
+            var today = ToUtcDate(todayUtc ?? DateTime.UtcNow);
+            var since = today.AddDays(-(FrequentWindowDays - 1));
+            var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var tomorrow = today.AddDays(1);
+
+            var recent = await _unitOfWork.Expenses.GetQueryable()
+                .AsNoTracking()
+                .Where(e => e.UserId == userId
+                    && e.RecurringScheduleId == null
+                    && e.Date >= since
+                    && e.Date < tomorrow
+                    && e.Amount <= SmallExpenseLimit)
+                .OrderByDescending(e => e.Date)
+                .ThenByDescending(e => e.Id)
+                .Select(e => new
+                {
+                    e.Description,
+                    e.Amount,
+                    e.Date,
+                    Category = e.Category != null ? e.Category.Name : string.Empty,
+                })
+                .Take(1000)
+                .ToListAsync();
+
+            return recent
+                .GroupBy(e => NormalizeKey(e.Description))
+                .Where(g => g.Key.Length > 0 && g.Count() >= MinHabitOccurrences)
+                .Select(g =>
+                {
+                    var latest = g.First();
+                    var total = g.Sum(e => e.Amount);
+                    // Ritmo medido desde a primeira ocorrencia na janela (minimo de 30 dias),
+                    // para nao inflar a projecao de quem acabou de comecar a registrar.
+                    var firstDate = g.Min(e => e.Date);
+                    var spanDays = Math.Max(30, (today - firstDate.Date).Days + 1);
+                    var monthly = Math.Round(total / spanDays * DaysPerMonth, 2);
+                    var thisMonth = g.Where(e => e.Date >= monthStart).ToList();
+                    return new ExpenseHabitDto
+                    {
+                        Description = latest.Description,
+                        Category = latest.Category,
+                        Occurrences = g.Count(),
+                        Total = total,
+                        AverageTicket = Math.Round(total / g.Count(), 2),
+                        ThisMonthCount = thisMonth.Count,
+                        ThisMonthTotal = thisMonth.Sum(e => e.Amount),
+                        MonthlyAverage = monthly,
+                        YearlyProjection = Math.Round(monthly * 12, 2),
+                    };
+                })
+                .OrderByDescending(h => h.YearlyProjection)
                 .Take(limit)
                 .ToList();
         }

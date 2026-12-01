@@ -128,6 +128,64 @@ public class QuickExpenseServiceTests
         Assert.Equal(2, item.Count);
     }
 
+    [Fact]
+    public async Task GetHabits_ProjectsRepeatedSmallExpensesAndIgnoresTheRest()
+    {
+        await using var context = CreateContext();
+        Seed(context);
+        var id = 100;
+        // Cafe: 12 vezes em 60 dias, R$ 7,50 cada.
+        for (var i = 0; i < 12; i++)
+        {
+            context.Expenses.Add(new Expense { Id = id++, UserId = 1, CategoryId = 1, Description = i % 2 == 0 ? "Café" : "cafe", Amount = 7.5m, Date = Today.AddDays(-59 + i * 5) });
+        }
+        // So duas vezes: nao e habito.
+        context.Expenses.Add(new Expense { Id = id++, UserId = 1, CategoryId = 2, Description = "Uber", Amount = 20m, Date = Today.AddDays(-3) });
+        context.Expenses.Add(new Expense { Id = id++, UserId = 1, CategoryId = 2, Description = "Uber", Amount = 20m, Date = Today.AddDays(-2) });
+        // Acima de R$ 50: nao e pequeno gasto.
+        for (var i = 0; i < 3; i++)
+            context.Expenses.Add(new Expense { Id = id++, UserId = 1, CategoryId = 1, Description = "Mercado", Amount = 180m, Date = Today.AddDays(-i) });
+        // Recorrente: fica de fora.
+        for (var i = 0; i < 3; i++)
+            context.Expenses.Add(new Expense { Id = id++, UserId = 1, CategoryId = 3, Description = "Streaming", Amount = 39.9m, Date = Today.AddDays(-i * 30), RecurringScheduleId = 7 });
+        // Outro usuario: nunca aparece.
+        context.Users.Add(new User { Id = 2, Name = "Outra", Username = "outra@example.com", PasswordHash = [1], PasswordSalt = [1] });
+        context.Categories.Add(new Category { Id = 20, Name = "Alimentação", UserId = 2 });
+        for (var i = 0; i < 5; i++)
+            context.Expenses.Add(new Expense { Id = id++, UserId = 2, CategoryId = 20, Description = "Café", Amount = 9m, Date = Today.AddDays(-i) });
+        await context.SaveChangesAsync();
+        var service = CreateService(context);
+
+        var habits = await service.GetHabitsAsync(5, Today);
+
+        var habit = Assert.Single(habits);
+        Assert.Equal(12, habit.Occurrences);
+        Assert.Equal(90m, habit.Total);
+        Assert.Equal(7.5m, habit.AverageTicket);
+        // 90 reais em 60 dias -> 45,66 por mes -> 547,92 por ano
+        Assert.Equal(45.66m, habit.MonthlyAverage);
+        Assert.Equal(547.92m, habit.YearlyProjection);
+        Assert.Equal("Alimentação", habit.Category);
+    }
+
+    [Fact]
+    public async Task GetHabits_UsesAtLeastThirtyDaysForNewHabits()
+    {
+        await using var context = CreateContext();
+        Seed(context);
+        for (var i = 0; i < 3; i++)
+            context.Expenses.Add(new Expense { Id = 200 + i, UserId = 1, CategoryId = 1, Description = "Coxinha", Amount = 8m, Date = Today.AddDays(-i) });
+        await context.SaveChangesAsync();
+        var service = CreateService(context);
+
+        var habit = Assert.Single(await service.GetHabitsAsync(3, Today));
+
+        // 24 reais em 3 dias seria um ritmo irreal; o minimo de 30 dias da 24,35/mes.
+        Assert.Equal(24.35m, habit.MonthlyAverage);
+        Assert.Equal(3, habit.ThisMonthCount);
+        Assert.Equal(24m, habit.ThisMonthTotal);
+    }
+
     private static QuickExpenseService CreateService(SalgadinContext context)
     {
         var unitOfWork = new UnitOfWork(context);
