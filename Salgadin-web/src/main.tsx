@@ -21,7 +21,7 @@ const appContent = (
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {googleClientId ? (
-      <GoogleOAuthProvider clientId={googleClientId}>{appContent}</GoogleOAuthProvider>
+      <GoogleOAuthProvider clientId={googleClientId} locale="pt-BR">{appContent}</GoogleOAuthProvider>
     ) : (
       appContent
     )}

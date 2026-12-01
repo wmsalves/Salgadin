@@ -1,5 +1,5 @@
-import { Mail, Lock, LogIn } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { CheckCircle2, Mail, Lock, LogIn } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { Button } from "../components/ui/Button";
 import { loginSchema, type LoginFormValues } from "../lib/schemas";
 import { loginUser } from "../services/authService";
 import { useAuth } from "../hooks/useAuth";
+import { getApiErrorMessage, getRedirectTarget, readAuthState } from "../lib/authRedirect";
 
 // Conta de teste local: so existe em `npm run dev` e quando `npm run seed:dev`
 // gravou as credenciais em .env.local. Em build de producao o bloco e removido.
@@ -25,7 +26,10 @@ const hasDevLogin = Boolean(devLogin?.username && devLogin.password);
 export default function LoginPage() {
   const [apiError, setApiError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  const authState = readAuthState(location.state);
+  const redirectTo = getRedirectTarget(location.state);
   const hasGoogleAuth = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim());
 
   const {
@@ -34,6 +38,7 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    defaultValues: { username: authState.email ?? "", password: "" },
   });
 
   async function onSubmit(data: LoginFormValues) {
@@ -41,9 +46,9 @@ export default function LoginPage() {
     try {
       const response = await loginUser(data);
       login(response.token);
-      navigate("/dashboard");
-    } catch {
-      setApiError("Email ou senha inválidos. Tente novamente.");
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      setApiError(getApiErrorMessage(error, "Não foi possível entrar agora. Tente de novo em instantes."));
     }
   }
 
@@ -58,6 +63,13 @@ export default function LoginPage() {
               Entre para ver quanto ainda dá para gastar hoje.
             </p>
           </header>
+
+          {authState.passwordReset && (
+            <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-success/25 bg-success/10 px-3.5 py-3 text-ui text-foreground">
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" aria-hidden />
+              Senha alterada. Entre com a nova senha.
+            </p>
+          )}
 
           <form
             onSubmit={handleSubmit(onSubmit)}
@@ -132,7 +144,7 @@ export default function LoginPage() {
                   <div className="h-px flex-1 bg-border" />
                 </div>
 
-                <GoogleAuthButton text="signin_with" />
+                <GoogleAuthButton text="signin_with" redirectTo={redirectTo} oneTap />
               </>
             )}
           </form>
@@ -141,6 +153,7 @@ export default function LoginPage() {
             Não possui conta?{" "}
             <Link
               to="/signup"
+              state={location.state}
               className="font-medium text-primary hover:text-primary-strong transition-colors"
             >
               Criar conta grátis

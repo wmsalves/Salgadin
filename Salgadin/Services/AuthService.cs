@@ -17,6 +17,9 @@ namespace Salgadin.Services
     {
         private const int TokenExpiryDays = 7;
         private const int PasswordResetExpiryMinutes = 60;
+        // Mesma mensagem para qualquer email (nao revela se a conta existe nem como foi criada).
+        internal const string InvalidCredentialsMessage =
+            "Email ou senha inválidos. Se você criou a conta com o Google, use o botão do Google.";
         private const string ForgotPasswordGenericMessage = "Se o email estiver cadastrado, enviaremos instruções para recuperação.";
 
         private readonly IUnitOfWork _unitOfWork;
@@ -83,7 +86,7 @@ namespace Salgadin.Services
 
             if (user == null || !user.HasLocalPassword || !VerifyPassword(dto.Password, user.PasswordHash, user.PasswordSalt))
             {
-                throw new UnauthorizedAccessException("Usuário ou senha inválidos.");
+                throw new UnauthorizedAccessException(InvalidCredentialsMessage);
             }
 
             return GenerateToken(user);
@@ -217,8 +220,11 @@ namespace Salgadin.Services
 
             if (!user.HasLocalPassword)
             {
+                // Sem senha local nao ha o que redefinir: avisa por email que a conta usa o Google.
+                // A resposta da API e a mesma, entao nao da para descobrir o tipo de conta.
+                await _passwordResetLinkSender.SendGoogleAccountNoticeAsync(user, cancellationToken);
                 _logger.LogInformation(
-                    "Password recovery requested for user {UserId} without local password. Returning generic response.",
+                    "Password recovery requested for Google-only user {UserId}. Notice sent.",
                     user.Id);
                 return ForgotPasswordGenericMessage;
             }
@@ -237,14 +243,30 @@ namespace Salgadin.Services
             await _unitOfWork.PasswordResetTokens.AddAsync(resetToken);
             await _unitOfWork.CompleteAsync();
 
-            await _passwordResetLinkSender.SendAsync(user, rawToken, cancellationToken);
+            await _passwordResetLinkSender.SendAsync(user, rawToken, PasswordResetExpiryMinutes, cancellationToken);
 
             _logger.LogInformation("Password recovery token generated for user {UserId}.", user.Id);
 
             return ForgotPasswordGenericMessage;
         }
 
-        public async Task ResetPasswordAsync(ResetPasswordRequestDto dto, CancellationToken cancellationToken = default)
+        public async Task<bool> IsResetTokenValidAsync(string token, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return false;
+            }
+
+            var tokenHash = ComputeTokenHash(token.Trim());
+            var now = DateTime.UtcNow;
+
+            return await _unitOfWork.PasswordResetTokens
+                .GetQueryable()
+                .AsNoTracking()
+                .AnyAsync(t => t.TokenHash == tokenHash && !t.UsedAt.HasValue && t.ExpiresAt > now, cancellationToken);
+        }
+
+        public async Task<string> ResetPasswordAsync(ResetPasswordRequestDto dto, CancellationToken cancellationToken = default)
         {
             var tokenHash = ComputeTokenHash(dto.Token);
             var now = DateTime.UtcNow;
@@ -275,6 +297,8 @@ namespace Salgadin.Services
             await _unitOfWork.CompleteAsync();
 
             _logger.LogInformation("Password reset completed for user {UserId}.", resetToken.UserId);
+
+            return resetToken.User.Username;
         }
 
         public async Task<UserProfileDto> GetProfileAsync()

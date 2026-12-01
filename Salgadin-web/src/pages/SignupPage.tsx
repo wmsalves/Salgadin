@@ -1,5 +1,5 @@
 import { Check, Mail, Lock, User } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
@@ -13,10 +13,13 @@ import { signupSchema, type SignupFormValues } from "../lib/schemas";
 import { registerUser } from "../services/authService";
 import { useAuth } from "../hooks/useAuth";
 import { AxiosError } from "axios";
+import { getRedirectTarget } from "../lib/authRedirect";
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  const redirectTo = getRedirectTarget(location.state);
   const [apiError, setApiError] = useState<string | null>(null);
   const hasGoogleAuth = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim());
 
@@ -39,7 +42,7 @@ export default function SignupPage() {
 
       const { token } = await registerUser(payload);
       login(token);
-      navigate("/dashboard");
+      navigate(redirectTo, { replace: true });
     } catch (error) {
       console.error("Falha no cadastro:", error);
 
@@ -157,7 +160,7 @@ export default function SignupPage() {
                       <div className="h-px flex-1 bg-border" />
                     </div>
 
-                    <GoogleAuthButton text="signup_with" />
+                    <GoogleAuthButton text="signup_with" redirectTo={redirectTo} />
                   </>
                 )}
               </form>
@@ -166,6 +169,7 @@ export default function SignupPage() {
                 Já tem uma conta?{" "}
                 <Link
                   to="/login"
+                  state={location.state}
                   className="font-medium text-primary hover:text-primary-strong transition-colors"
                 >
                   Entrar

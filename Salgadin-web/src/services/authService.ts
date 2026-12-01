@@ -58,10 +58,16 @@ export const forgotPassword = async (data: ForgotPasswordFormValues) => {
   return response.data;
 };
 
+/** Confere se o link de recuperacao ainda vale (nao consome o link). */
+export const validateResetToken = async (token: string) => {
+  const response = await api.post<{ valid: boolean }>("/auth/reset-password/validate", { token });
+  return response.data.valid;
+};
+
 export const resetPassword = async (
   data: ResetPasswordFormValues,
 ) => {
-  const response = await api.post<MessageResponse>("/auth/reset-password", data);
+  const response = await api.post<MessageResponse & { email?: string }>("/auth/reset-password", data);
   return response.data;
 };
 

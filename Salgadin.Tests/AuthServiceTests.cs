@@ -151,7 +151,7 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task ForgotPasswordAsync_WithGoogleOnlyUser_DoesNotCreateToken()
+    public async Task ForgotPasswordAsync_WithGoogleOnlyUser_SendsGoogleNoticeWithoutToken()
     {
         await using var context = CreateContext();
         context.Users.Add(new User
@@ -177,7 +177,80 @@ public class AuthServiceTests
 
         Assert.Equal("Se o email estiver cadastrado, enviaremos instruções para recuperação.", message);
         Assert.Null(sender.LastToken);
+        Assert.Equal("google-only@example.com", sender.GoogleNoticeSentTo?.Username);
         Assert.Empty(context.PasswordResetTokens);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_WithUnknownEmail_SendsNothing()
+    {
+        await using var context = CreateContext();
+        using var unitOfWork = new UnitOfWork(context);
+        var sender = new FakePasswordResetLinkSender();
+        var service = CreateService(unitOfWork, passwordResetLinkSender: sender);
+
+        await service.ForgotPasswordAsync(new ForgotPasswordRequestDto { Email = "ninguem@example.com" });
+
+        Assert.Null(sender.LastToken);
+        Assert.Null(sender.GoogleNoticeSentTo);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithGoogleOnlyUser_ReturnsSameMessageAsWrongPassword()
+    {
+        await using var context = CreateContext();
+        context.Users.Add(new User
+        {
+            Name = "Google User",
+            Username = "google-login@example.com",
+            GoogleSubjectId = "google-sub-7",
+            ExternalProvider = "google",
+            HasLocalPassword = false,
+            PasswordHash = [1, 2, 3],
+            PasswordSalt = []
+        });
+        await context.SaveChangesAsync();
+
+        using var unitOfWork = new UnitOfWork(context);
+        var service = CreateService(unitOfWork);
+
+        var googleOnly = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.LoginAsync(new UserLoginDto { Username = "google-login@example.com", Password = "qualquer-senha" }));
+        var unknown = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.LoginAsync(new UserLoginDto { Username = "nao-existe@example.com", Password = "qualquer-senha" }));
+
+        Assert.Equal(unknown.Message, googleOnly.Message);
+        Assert.Contains("Google", googleOnly.Message);
+    }
+
+    [Fact]
+    public async Task IsResetTokenValidAsync_ReflectsTokenState()
+    {
+        await using var context = CreateContext();
+        await CreateLocalUserAsync(context, "valida@example.com", "Senha@123");
+        using var unitOfWork = new UnitOfWork(context);
+        var sender = new FakePasswordResetLinkSender();
+        var service = CreateService(unitOfWork, passwordResetLinkSender: sender);
+
+        await service.ForgotPasswordAsync(new ForgotPasswordRequestDto { Email = "valida@example.com" });
+        var token = sender.LastToken!;
+
+        Assert.Equal(60, sender.LastExpiresInMinutes);
+        Assert.True(await service.IsResetTokenValidAsync(token));
+        Assert.False(await service.IsResetTokenValidAsync("token-que-nao-existe"));
+        Assert.False(await service.IsResetTokenValidAsync("  "));
+
+        // Conferir nao consome o link.
+        Assert.True(await service.IsResetTokenValidAsync(token));
+
+        await service.ResetPasswordAsync(new ResetPasswordRequestDto
+        {
+            Token = token,
+            NewPassword = "NovaSenha@123",
+            ConfirmNewPassword = "NovaSenha@123"
+        });
+
+        Assert.False(await service.IsResetTokenValidAsync(token));
     }
 
     [Fact]
@@ -371,9 +444,20 @@ public class AuthServiceTests
 
         public string? LastToken { get; private set; }
 
-        public Task SendAsync(User user, string token, CancellationToken cancellationToken = default)
+        public int? LastExpiresInMinutes { get; private set; }
+
+        public User? GoogleNoticeSentTo { get; private set; }
+
+        public Task SendAsync(User user, string token, int expiresInMinutes, CancellationToken cancellationToken = default)
         {
             LastToken = token;
+            LastExpiresInMinutes = expiresInMinutes;
+            return Task.CompletedTask;
+        }
+
+        public Task SendGoogleAccountNoticeAsync(User user, CancellationToken cancellationToken = default)
+        {
+            GoogleNoticeSentTo = user;
             return Task.CompletedTask;
         }
     }

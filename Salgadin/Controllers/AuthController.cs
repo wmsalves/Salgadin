@@ -53,8 +53,20 @@ namespace Salgadin.Controllers
         [EnableRateLimiting("LoginPolicy")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto dto, CancellationToken cancellationToken)
         {
-            await _authService.ResetPasswordAsync(dto, cancellationToken);
-            return Ok(new { message = "Sua senha foi redefinida com sucesso." });
+            var email = await _authService.ResetPasswordAsync(dto, cancellationToken);
+            return Ok(new { message = "Sua senha foi redefinida com sucesso.", email });
+        }
+
+        /// <summary>
+        /// Confere o link de recuperacao assim que a pagina abre, para avisar antes
+        /// de a pessoa digitar a senha nova. O token vai no corpo (nao na URL/logs).
+        /// </summary>
+        [HttpPost("reset-password/validate")]
+        [EnableRateLimiting("ResetTokenPolicy")]
+        public async Task<IActionResult> ValidateResetToken([FromBody] ValidateResetTokenRequestDto dto, CancellationToken cancellationToken)
+        {
+            var valid = await _authService.IsResetTokenValidAsync(dto.Token, cancellationToken);
+            return Ok(new { valid });
         }
 
         [Authorize]

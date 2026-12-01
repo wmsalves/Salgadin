@@ -76,6 +76,13 @@ try
 
     builder.Services.AddRateLimiter(options =>
     {
+        options.AddFixedWindowLimiter("ResetTokenPolicy", opt =>
+        {
+            opt.PermitLimit = 20;
+            opt.Window = TimeSpan.FromMinutes(1);
+            opt.QueueLimit = 0;
+        });
+
         options.AddFixedWindowLimiter("LoginPolicy", opt =>
         {
             opt.PermitLimit = 5;

@@ -1,19 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
-import { LogIn } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { loginWithGoogle } from "../services/authService";
 import { useAuth } from "../hooks/useAuth";
+import { getApiErrorMessage } from "../lib/authRedirect";
 
 interface GoogleAuthButtonProps {
   text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+  /** Para onde ir depois de entrar. */
+  redirectTo?: string;
+  /**
+   * Mostra tambem o "One Tap" do Google ("Continuar como Fulano"), que no
+   * celular entra com um toque. Usado so na tela de login.
+   */
+  oneTap?: boolean;
 }
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
 export function GoogleAuthButton({
   text = "continue_with",
+  redirectTo = "/dashboard",
+  oneTap = false,
 }: GoogleAuthButtonProps) {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -23,21 +33,17 @@ export function GoogleAuthButton({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current) {
+    const element = containerRef.current;
+    if (!element) {
       return;
     }
 
-    const element = containerRef.current;
-    const updateWidth = () => {
-      const nextWidth = Math.max(220, Math.floor(element.clientWidth - 24));
-      setButtonWidth(nextWidth);
-    };
-
+    // O botao do Google aceita no maximo 400px de largura.
+    const updateWidth = () => setButtonWidth(Math.min(400, Math.max(220, Math.floor(element.clientWidth))));
     updateWidth();
 
     const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
-
     return () => observer.disconnect();
   }, []);
 
@@ -47,7 +53,7 @@ export function GoogleAuthButton({
 
   async function handleSuccess(response: CredentialResponse) {
     if (!response.credential) {
-      setError("Não foi possível obter a credencial do Google.");
+      setError("O Google não devolveu sua conta. Tente de novo.");
       return;
     }
 
@@ -57,51 +63,44 @@ export function GoogleAuthButton({
     try {
       const authResponse = await loginWithGoogle(response.credential);
       login(authResponse.token);
-      navigate("/dashboard", { replace: true });
-    } catch {
-      setError("Não foi possível entrar com Google agora. Tente novamente.");
-    } finally {
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      // A API explica o motivo (email nao verificado, conta ligada a outro Google...).
+      setError(getApiErrorMessage(err, "Não foi possível entrar com o Google agora. Tente de novo em instantes."));
       setIsLoading(false);
     }
   }
 
   return (
-    <div className="space-y-3">
-      <div
-        ref={containerRef}
-        className="rounded-2xl border border-border bg-surface-2 p-3 sm:p-4"
-      >
-        <div
-          className={isLoading ? "pointer-events-none opacity-70" : undefined}
-        >
-          <div className="flex justify-center">
-            <GoogleLogin
-              onSuccess={handleSuccess}
-              onError={() =>
-                setError("Não foi possível iniciar o login com Google.")
-              }
-              text={text}
-              theme="filled_black"
-              size="large"
-              shape="pill"
-              logo_alignment="left"
-              width={buttonWidth}
-            />
-          </div>
+    <div className="space-y-2">
+      <div ref={containerRef} className="relative flex min-h-11 w-full justify-center" aria-busy={isLoading}>
+        <div className={isLoading ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"}>
+          <GoogleLogin
+            onSuccess={handleSuccess}
+            onError={() => setError("Não foi possível abrir o login do Google. Tente de novo.")}
+            text={text}
+            theme="outline"
+            size="large"
+            shape="rectangular"
+            logo_alignment="center"
+            width={buttonWidth}
+            useOneTap={oneTap}
+            use_fedcm_for_prompt={oneTap}
+            cancel_on_tap_outside
+          />
         </div>
+        {isLoading && (
+          <span className="absolute inset-0 flex items-center justify-center gap-2 text-ui text-foreground-muted">
+            <Loader2 size={16} className="animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+            Entrando com o Google...
+          </span>
+        )}
       </div>
 
-      {isLoading && (
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm text-foreground-muted">
-          <LogIn size={16} className="text-primary" />
-          Validando sua conta Google...
-        </div>
-      )}
-
       {error && (
-        <div className="rounded-xl border border-danger/30 bg-surface-2 px-3 py-2">
-          <p className="text-sm text-danger text-center">{error}</p>
-        </div>
+        <p role="alert" className="text-center text-ui text-danger">
+          {error}
+        </p>
       )}
     </div>
   );
