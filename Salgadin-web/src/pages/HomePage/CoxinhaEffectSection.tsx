@@ -29,15 +29,14 @@ export function CoxinhaEffectSection() {
   const perMonth = perYear / 12;
 
   return (
-    <section id="efeito" aria-labelledby="efeito-title" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28">
+    <section id="teste" aria-labelledby="teste-title" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
         <div>
-          <h2 id="efeito-title" className="text-3xl font-medium text-foreground sm:text-4xl">
-            O efeito coxinha
+          <h2 id="teste-title" className="text-3xl font-medium text-foreground sm:text-4xl">
+            Faça o teste com um hábito seu
           </h2>
           <p className="mt-4 max-w-md text-base text-foreground-muted">
-            Um gasto pequeno nunca parece um problema. Repetido algumas vezes por semana, ele vira
-            uma conta que você não vê chegar. Faça o teste com um hábito seu.
+            Escolha um exemplo ou digite o preço e quantas vezes por semana. A conta aparece na hora.
           </p>
         </div>
 

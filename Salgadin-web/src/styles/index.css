@@ -395,3 +395,75 @@ span.sentence-case {
 .salgadin-switch:checked::after {
   transform: translateX(16px);
 }
+
+/* Carrosseis continuos da landing (marquee). O conteudo e duplicado no JSX,
+   entao deslocar 50% fecha o ciclo sem salto. */
+.salgadin-marquee {
+  --marquee-duration: 40s;
+  overflow: hidden;
+}
+
+.salgadin-marquee__track {
+  display: flex;
+  width: max-content;
+  animation: salgadin-marquee-x var(--marquee-duration) linear infinite;
+}
+
+.salgadin-marquee[data-direction="reverse"] .salgadin-marquee__track {
+  animation-direction: reverse;
+}
+
+.salgadin-marquee[data-axis="y"] .salgadin-marquee__track {
+  flex-direction: column;
+  width: auto;
+  height: max-content;
+  animation-name: salgadin-marquee-y;
+}
+
+.salgadin-marquee:hover .salgadin-marquee__track,
+.salgadin-marquee:focus-within .salgadin-marquee__track {
+  animation-play-state: paused;
+}
+
+.salgadin-marquee--fade-x {
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.salgadin-marquee--fade-y {
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+}
+
+@keyframes salgadin-marquee-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes salgadin-marquee-y {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .salgadin-marquee__track {
+    animation: none;
+  }
+}
+
+/* Textura de pontos do hero da landing, mais forte no centro e sumindo nas bordas. */
+.salgadin-dot-grid {
+  background-image: radial-gradient(circle, rgb(var(--shadow-color) / 0.14) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 70% 65% at 50% 40%, #000 30%, transparent 75%);
+}
+
+.dark .salgadin-dot-grid {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.09) 1px, transparent 1.4px);
+}

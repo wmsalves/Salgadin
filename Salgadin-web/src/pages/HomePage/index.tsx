@@ -1,7 +1,9 @@
-﻿import { Header } from "../../components/Header";
+import { Header } from "../../components/Header";
 import { Footer } from "../../components/Footer";
 import { HeroSection } from "./HeroSection";
-import { FeaturesSection } from "./FeaturesSection";
+import { FeatureRows } from "./FeatureRows";
+import { CoxinhaStory } from "./CoxinhaStory";
+import { WordBand } from "./WordBand";
 import { CoxinhaEffectSection } from "./CoxinhaEffectSection";
 import { FaqSection } from "./FaqSection";
 import { CtaSection } from "./CtaSection";
@@ -26,12 +28,13 @@ const reveal: Variants = {
 export default function HomePage() {
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
+      <div className="min-h-screen overflow-x-clip bg-background text-foreground">
         <Header />
         <main>
-          <motion.div variants={reveal} initial="hidden" animate="show">
-            <HeroSection />
-          </motion.div>
+          <HeroSection />
+          <WordBand />
+          {/* Narrativa com bloco fixo: sem wrapper animado para nao quebrar o sticky. */}
+          <CoxinhaStory />
 
           <div className="border-y border-border bg-surface">
           <motion.div
@@ -44,14 +47,7 @@ export default function HomePage() {
           </motion.div>
           </div>
 
-          <motion.div
-            variants={reveal}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true, amount: 0.2 }}
-          >
-            <FeaturesSection />
-          </motion.div>
+          <FeatureRows />
 
           <div className="border-y border-border bg-surface">
           <motion.div
