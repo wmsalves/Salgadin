@@ -340,19 +340,40 @@ export default function ProfilePage() {
 
     try {
       const code = await generateWhatsAppLinkCode();
-      const status = await getWhatsAppStatus();
       setWhatsAppLinkCode(code);
-      setWhatsAppStatus(status);
-      setWhatsAppMessage("Código de conexão gerado.");
     } catch (error) {
       console.error("Falha ao gerar código do WhatsApp:", error);
-      setWhatsAppError(
-        "Não foi possível gerar o código. Verifique se seu telefone está salvo no perfil.",
-      );
+      setWhatsAppError("Não foi possível gerar o código agora. Tente de novo em instantes.");
     } finally {
       setIsGeneratingWhatsAppCode(false);
     }
   };
+
+  // Enquanto o código vale, confere se ele já chegou pelo WhatsApp.
+  useEffect(() => {
+    if (!whatsAppLinkCode) {
+      return;
+    }
+    const expiresAt = new Date(whatsAppLinkCode.expiresAt).getTime();
+    const timer = window.setInterval(async () => {
+      if (Date.now() > expiresAt) {
+        window.clearInterval(timer);
+        return;
+      }
+      try {
+        const status = await getWhatsAppStatus();
+        if (status.connected) {
+          window.clearInterval(timer);
+          setWhatsAppStatus(status);
+          setWhatsAppLinkCode(null);
+          setWhatsAppMessage("WhatsApp conectado. Agora é só mandar seus gastos por lá.");
+        }
+      } catch {
+        // Tenta de novo no próximo ciclo.
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [whatsAppLinkCode]);
 
   const handleDisconnectWhatsApp = async () => {
     setIsDisconnectingWhatsApp(true);
@@ -828,15 +849,15 @@ export default function ProfilePage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h3 className="text-sm font-medium text-foreground">
-                      Integração em desenvolvimento
+                      Registre gastos pelo WhatsApp
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-foreground-subtle">
-                      Esta etapa prepara a conexão. O envio real pelo WhatsApp
-                      ainda não está disponível via Meta ou Twilio.
+                      Mande uma mensagem como &quot;café 7,50&quot; para o número do
+                      Salgadin e o gasto entra na sua conta.
                     </p>
                   </div>
                   <span className="inline-flex w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                    Em desenvolvimento
+                    Em testes
                   </span>
                 </div>
               </div>
@@ -874,7 +895,9 @@ export default function ProfilePage() {
                     >
                       {isGeneratingWhatsAppCode
                         ? "Gerando..."
-                        : "Gerar código de conexão"}
+                        : whatsAppStatus?.connected
+                          ? "Trocar de número"
+                          : "Conectar WhatsApp"}
                     </button>
                     {whatsAppStatus?.connected && (
                       <button
@@ -900,12 +923,27 @@ export default function ProfilePage() {
                     {whatsAppLinkCode.code}
                   </div>
                   <p className="mt-3 text-xs leading-5 text-foreground-muted">
-                    Expira em{" "}
-                    {new Date(whatsAppLinkCode.expiresAt).toLocaleString(
-                      "pt-BR",
-                    )}
-                    . No futuro, envie este código para o WhatsApp do Salgadin
-                    para conectar sua conta.
+                    Envie este código pelo WhatsApp do número que você quer
+                    conectar. Ele vale até{" "}
+                    {new Date(whatsAppLinkCode.expiresAt).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    {" "}e a conexão aparece aqui sozinha.
+                  </p>
+                  {whatsAppLinkCode.whatsAppNumber && (
+                    <a
+                      href={`https://wa.me/${whatsAppLinkCode.whatsAppNumber}?text=${encodeURIComponent(whatsAppLinkCode.code)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-[var(--color-on-primary)] transition hover:bg-primary/90 sm:w-auto"
+                    >
+                      Enviar pelo WhatsApp
+                    </a>
+                  )}
+                  <p className="mt-3 inline-flex items-center gap-2 text-xs text-foreground-subtle" role="status">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+                    Aguardando a mensagem...
                   </p>
                 </div>
               )}
@@ -924,19 +962,18 @@ export default function ProfilePage() {
               <div className="rounded-2xl border border-border bg-surface-2 p-4">
                 <div className="flex flex-col gap-2">
                   <h3 className="text-sm font-medium text-foreground">
-                    Experiência planejada
+                    Como mandar
                   </h3>
                   <p className="text-xs leading-5 text-foreground-subtle">
-                    No futuro, você poderá registrar gastos por mensagem usando
-                    comandos simples como estes.
+                    Do mesmo jeito do registro rápido: o que foi e quanto custou.
                   </p>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[
-                    "Adicionar 50 em almoço",
-                    "Gastei 25 com Uber",
-                    "Paguei 120 no mercado",
-                    "Resumo de hoje",
+                    "café 7,50",
+                    "uber 23,40 ontem",
+                    "gastei 50 no mercado",
+                    "almoço 32",
                   ].map((command) => (
                     <span
                       key={command}

@@ -8,4 +8,6 @@ public class WhatsAppProcessedMessage : IEntity
     public int UserId { get; set; }
     public User? User { get; set; }
     public DateTime ProcessedAt { get; set; }
+    /// <summary>Gasto criado por esta mensagem, se houver (permite "apagar ultimo").</summary>
+    public int? ExpenseId { get; set; }
 }

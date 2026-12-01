@@ -10,6 +10,12 @@ namespace Salgadin.Services
         /// <summary>Cria uma despesa a partir de texto livre ("cafe 7,50 ontem").</summary>
         Task<ExpenseDto> CreateFromTextAsync(QuickExpenseRequestDto request);
 
+        /// <summary>
+        /// Mesmo registro, para um usuario explicito (ex.: mensagem do WhatsApp,
+        /// que nao tem JWT). Lanca <see cref="BadInputException"/> se nao entender.
+        /// </summary>
+        Task<ExpenseDto> CreateFromTextForUserAsync(int userId, string text, DateTime? todayUtc = null);
+
         /// <summary>Gastos avulsos que o usuario mais repete nos ultimos 90 dias.</summary>
         Task<IReadOnlyList<FrequentExpenseDto>> GetFrequentAsync(int limit);
 
@@ -52,10 +58,12 @@ namespace Salgadin.Services
             _expenseService = expenseService;
         }
 
-        public async Task<ExpenseDto> CreateFromTextAsync(QuickExpenseRequestDto request)
+        public Task<ExpenseDto> CreateFromTextAsync(QuickExpenseRequestDto request) =>
+            CreateFromTextForUserAsync(_userContext.GetUserId(), request.Text ?? string.Empty, request.Today);
+
+        public async Task<ExpenseDto> CreateFromTextForUserAsync(int userId, string rawText, DateTime? todayUtc = null)
         {
-            var userId = _userContext.GetUserId();
-            var (text, daysAgo) = ExtractRelativeDay(request.Text ?? string.Empty);
+            var (text, daysAgo) = ExtractRelativeDay(rawText ?? string.Empty);
 
             var parsed = _parser.Parse(text);
             if (!parsed.IsSuccess)
@@ -69,7 +77,7 @@ namespace Salgadin.Services
                 throw new BadInputException("Crie pelo menos uma categoria antes de registrar gastos.");
             }
 
-            var today = ToUtcDate(request.Today ?? DateTime.UtcNow);
+            var today = ToUtcDate(todayUtc ?? DateTime.UtcNow);
             var date = today.AddDays(-daysAgo);
 
             return await _expenseService.AddExpenseForUserAsync(userId, new CreateExpenseDto

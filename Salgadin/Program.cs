@@ -1,3 +1,4 @@
+using Salgadin.Services.WhatsApp;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -70,6 +71,17 @@ try
     builder.Services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
     builder.Services.AddSingleton<IWhatsAppExpenseMessageParser, WhatsAppExpenseMessageParser>();
     builder.Services.AddScoped<IWhatsAppIntegrationService, WhatsAppIntegrationService>();
+    // WhatsApp Cloud API: envio real so quando as credenciais da Meta existem;
+    // senao as respostas ficam so no log (desenvolvimento/testes).
+    builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection(WhatsAppOptions.SectionName));
+    builder.Services.AddMemoryCache();
+    builder.Services.AddHttpClient<MetaWhatsAppSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+    builder.Services.AddScoped<LoggingWhatsAppSender>();
+    builder.Services.AddScoped<IWhatsAppSender>(sp =>
+        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<WhatsAppOptions>>().Value.CanSend
+            ? sp.GetRequiredService<MetaWhatsAppSender>()
+            : sp.GetRequiredService<LoggingWhatsAppSender>());
+    builder.Services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
 
     // Permite o acesso ao HttpContext nos serviços.
     builder.Services.AddHttpContextAccessor();
@@ -79,6 +91,13 @@ try
         options.AddFixedWindowLimiter("ResetTokenPolicy", opt =>
         {
             opt.PermitLimit = 20;
+            opt.Window = TimeSpan.FromMinutes(1);
+            opt.QueueLimit = 0;
+        });
+
+        options.AddFixedWindowLimiter("WhatsAppWebhookPolicy", opt =>
+        {
+            opt.PermitLimit = 300;
             opt.Window = TimeSpan.FromMinutes(1);
             opt.QueueLimit = 0;
         });

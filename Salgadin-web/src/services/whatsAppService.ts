@@ -8,6 +8,8 @@ export interface WhatsAppStatus {
 export interface WhatsAppLinkCode {
   code: string;
   expiresAt: string;
+  /** Numero do Salgadin para o link wa.me (null enquanto nao configurado). */
+  whatsAppNumber?: string | null;
 }
 
 export interface WhatsAppSimulationRequest {
