@@ -44,13 +44,13 @@ const frequent = [
 ];
 
 /** Tela de Inicio do app com dados de exemplo. Nao interativa. */
-export function ProductPreview() {
+export function ProductPreview({ compact = false }: { compact?: boolean }) {
   return (
     <figure
       aria-label="Exemplo da tela inicial do Salgadin"
-      className="mx-auto w-full max-w-5xl rounded-[20px] border border-border bg-background p-3 shadow-[var(--shadow-overlay)] sm:p-4"
+      className={`mx-auto w-full rounded-[20px] border border-border bg-background p-3 shadow-[var(--shadow-overlay)] sm:p-4 ${compact ? "max-w-xl" : "max-w-5xl"}`}
     >
-      <div className="pointer-events-none grid select-none gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]" aria-hidden="true">
+      <div className={`pointer-events-none grid select-none gap-3 ${compact ? "" : "lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]"}`} aria-hidden="true">
         <div className="space-y-3">
           <div className="rounded-2xl border border-border bg-surface p-4">
             <div className="flex gap-2">
@@ -85,7 +85,7 @@ export function ProductPreview() {
           />
         </div>
 
-        <div className="hidden rounded-2xl border border-border bg-surface lg:block">
+        <div className={`hidden rounded-2xl border border-border bg-surface ${compact ? "" : "lg:block"}`}>
           <p className="px-5 pb-2 pt-5 text-base font-medium text-foreground">Últimos lançamentos</p>
           <ul className="divide-y divide-border px-5 pb-2">
             {recent.map((item) => (
