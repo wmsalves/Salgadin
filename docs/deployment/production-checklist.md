@@ -235,7 +235,8 @@ Validar:
 - `POST /api/auth/login` funciona
 - `POST /api/auth/google` funciona quando configurado
 - `POST /api/auth/forgot-password` retorna mensagem genérica
-- `POST /api/auth/reset-password` funciona com token válido
+- `POST /api/auth/reset-password` funciona com token válido e devolve o email da conta
+- `POST /api/auth/reset-password/validate` responde `{ "valid": true|false }` sem consumir o token
 - `GET /api/auth/me` exige JWT válido
 
 ### 4.4 Recuperação de senha em produção
@@ -243,7 +244,7 @@ Validar:
 Validar:
 
 - uma conta tradicional recebe o fluxo de recuperação normalmente
-- uma conta Google sem senha local não entra no fluxo de reset
+- uma conta Google sem senha local não recebe token: recebe um email explicando que deve entrar com o Google
 - token expirado falha
 - token inválido falha
 - token já usado falha
@@ -254,7 +255,8 @@ Esperado:
 - `forgot-password` nunca revela se o email existe
 - `reset-password` só aceita token válido, dentro da janela de expiração e ainda não usado
 - sem SMTP e `PasswordReset__BaseUrl` fora de `Development`, a API responde indisponibilidade clara do recurso
-- com SMTP configurado, o email é enviado com link público para `/reset-password?token=...`
+- com SMTP configurado, o email é enviado em HTML (com versão em texto) e link público para `/reset-password?token=...`
+- configuração de SMTP: ver `docs/deployment/email.md`
 
 ### 4.5 Endpoints sensíveis protegidos
 
@@ -335,9 +337,9 @@ Validar:
 - envio de email inexistente mostra feedback genérico
 - envio de email válido mostra feedback genérico equivalente
 - o link de recuperação aponta para `/reset-password?token=...`
-- `/reset-password` abre corretamente com token na URL
-- redefinição com token válido leva de volta ao login ou confirma sucesso com clareza
-- redefinição com token expirado/usado/inválido mostra erro seguro e compreensível
+- depois de enviar, aparece "Confira seu email" com o email digitado e o botão "Reenviar" liberado só após 60 s
+- `/reset-password` confere o link ao abrir: link vencido/usado mostra "Este link não vale mais" antes do formulário
+- redefinição com token válido leva ao login com o email preenchido e o aviso "Senha alterada"
 
 Se o ambiente estiver sem SMTP configurado de propósito:
 
@@ -348,9 +350,12 @@ Se o ambiente estiver sem SMTP configurado de propósito:
 
 Se habilitado:
 
-- botão aparece
+- botão aparece (estilo claro, largura dos campos)
+- no login, o One Tap ("Continuar como...") aparece para quem já está logado no Google
 - fluxo do Google conclui corretamente
-- usuário cai no dashboard autenticado
+- usuário volta para a página que tentou abrir (ex.: `/dashboard?registrar=1` do atalho do app) ou cai no dashboard
+- erros da API (email não verificado, conta ligada a outro Google) aparecem com a mensagem real
+- a origem do frontend está em "Authorized JavaScript origins" do Client ID no Google Cloud
 
 ### 5.6 Dashboard
 
