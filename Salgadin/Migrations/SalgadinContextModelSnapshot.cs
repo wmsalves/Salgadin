@@ -500,6 +500,9 @@ namespace Salgadin.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("WhatsAppId")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -555,6 +558,9 @@ namespace Salgadin.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ExpenseId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("PhoneNumber")
                         .IsRequired()

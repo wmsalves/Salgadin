@@ -97,6 +97,15 @@ Somente para cenários controlados:
 - `WhatsApp__EnableSimulationEndpoint`
 - `WhatsApp__SimulatorAllowedEmails`
 
+WhatsApp real (Meta Cloud API), só quando for ativar — ver `docs/integrations/whatsapp.md`:
+
+- `WhatsApp__Enabled`
+- `WhatsApp__PublicNumber`
+- `WhatsApp__Meta__PhoneNumberId`
+- `WhatsApp__Meta__AccessToken`
+- `WhatsApp__Meta__AppSecret`
+- `WhatsApp__Meta__VerifyToken`
+
 Observações:
 
 - `SUPABASE_DB_CONNECTION` deve apontar para Supabase, não Neon
@@ -144,6 +153,8 @@ Confirmar a presença das migrations atuais:
 - `20260501204442_AddGoogleAuthFields`
 - `20260505230214_AddWhatsAppIntegrationFoundation`
 - `20260509004431_AddPasswordRecovery`
+- `20260614194848_AddRecurringSchedules`
+- `20261201131331_AddWhatsAppVerification`
 
 ### 3.3 Confirmar schema esperado
 

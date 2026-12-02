@@ -1,10 +1,12 @@
 # WhatsApp Integration Foundation
 
-This document describes the internal WhatsApp foundation for Salgadin.
+This document describes the WhatsApp integration for Salgadin.
 
-The current implementation does not integrate with Meta WhatsApp Cloud API or Twilio. It only prepares the backend architecture and provides a local simulation endpoint for validating the future flow.
+- **Phase 1 (implemented):** real Meta WhatsApp Cloud API webhook (`/api/whatsapp/webhook`), signature validation, secure phone linking by code and expense creation with a reply. It is off until `WhatsApp__Enabled=true`.
+- The roadmap for the next phases is in [whatsapp-cloud-api-plan.md](whatsapp-cloud-api-plan.md).
+- Twilio is not supported.
 
-The simulator is an internal testing tool. It is not a public-facing WhatsApp feature and it does not send real messages.
+The simulator is an internal testing tool. It goes through the same flow as the real webhook but does not send real messages.
 
 ## Goal
 
@@ -19,14 +21,17 @@ Allow a user to register small daily expenses from messages such as:
 
 ## Data model
 
-The EF Core migration creates:
+The EF Core migrations create:
 
 - `UserWhatsAppAccounts`
   - links a Salgadin user to a normalized phone number.
+  - `VerifiedAt`: when the link code arrived from that phone. Only verified, active links can register expenses.
+  - `WhatsAppId`: the raw `wa_id` sent by Meta (used as the reply destination).
 - `WhatsAppLinkCodes`
   - stores temporary connection codes such as `SALGADIN-482913`.
 - `WhatsAppProcessedMessages`
   - stores provider message IDs for idempotency.
+  - `ExpenseId`: expense created by that message, if any.
 
 EF Core migrations remain the source of truth for this schema.
 
@@ -46,16 +51,20 @@ Response:
 ```json
 {
   "code": "SALGADIN-482913",
-  "expiresAt": "2026-05-05T23:15:00Z"
+  "expiresAt": "2026-05-05T23:15:00Z",
+  "whatsAppNumber": "5531300000000"
 }
 ```
 
-Current MVP behavior:
+Behavior:
 
-- the endpoint requires the user to have a valid phone number saved in Profile;
-- the endpoint creates or reactivates the local `UserWhatsAppAccount` for simulation;
-- the code expires in 15 minutes;
-- the code is not sent to Meta/Twilio yet.
+- generating a code **does not connect anything**;
+- the user sends the code from WhatsApp (the app opens `https://wa.me/<whatsAppNumber>?text=<code>`);
+- the webhook receives the code from phone X and links X to the account: Meta tells us who sent it, so this proves ownership of the number;
+- a phone can be linked to one account, and an account to one phone: linking moves it;
+- the code expires in 15 minutes, is single use, and generating a new one expires the previous one;
+- a phone number in Profile is no longer required;
+- `whatsAppNumber` comes from `WhatsApp__PublicNumber` and is `null` while not configured.
 
 ### Check status
 
@@ -171,6 +180,54 @@ Other common environment responses:
 - `404 Not Found`
   - simulation endpoint is not enabled in the current environment
 
+## Real webhook (Meta Cloud API)
+
+```http
+GET  /api/whatsapp/webhook   # Meta verification (hub.mode, hub.verify_token, hub.challenge)
+POST /api/whatsapp/webhook   # incoming messages, signed with X-Hub-Signature-256
+```
+
+- Both return `404` unless `WhatsApp__Enabled=true`.
+- `POST` validates `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the App Secret, constant-time compare). Invalid signature: `401`, nothing is processed.
+- Only `messages` changes for the configured `phone_number_id` are handled; delivery statuses are ignored.
+- Text messages are marked as read (with typing indicator) and answered. Non-text messages get "Por enquanto eu só entendo texto".
+- Unlinked numbers get the connection instructions at most once per 24 h (per API instance).
+- Rate limit: `WhatsAppWebhookPolicy`, 300 requests/min.
+
+Message handling (`WhatsAppInboundService`, shared with the simulator):
+
+| Message | Result |
+| --- | --- |
+| Contains `SALGADIN-123456` | Confirms the link code, or explains that it expired/was used. |
+| Anything else, from a linked phone | Creates the expense with the same logic as the in-app quick entry (`QuickExpenseService`: "ontem", category learned from history) and replies `Pronto! Café registrado: R$ 7,50 em Alimentação.` |
+| Not understood | Explains and shows an example. Nothing is created. |
+| From an unlinked phone | Connection instructions. |
+
+### Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `WhatsApp__Enabled` | Turns the webhook on (`false` by default). |
+| `WhatsApp__PublicNumber` | Salgadin's WhatsApp number, used for the `wa.me` link. |
+| `WhatsApp__Meta__PhoneNumberId` | Phone number ID from the Meta app. |
+| `WhatsApp__Meta__AccessToken` | Access token (secret). Temporary token for tests; System User token for production. |
+| `WhatsApp__Meta__AppSecret` | App Secret, validates webhook signatures (secret). |
+| `WhatsApp__Meta__VerifyToken` | Any random string, also typed in the Meta webhook settings (secret). |
+| `WhatsApp__Meta__GraphApiVersion` | Default `v25.0`. |
+
+Without `PhoneNumberId` and `AccessToken`, replies are only logged (`LoggingWhatsAppSender`), which is what local development uses.
+
+### Connecting a Meta test number (phase 1)
+
+1. In Meta for Developers, create an app of type **Business** and add the **WhatsApp** product.
+2. In **WhatsApp → API Setup**, note the test number's **Phone number ID**, generate a temporary access token and add your own phone as a test recipient.
+3. In **App settings → Basic**, copy the **App Secret**.
+4. Configure the API (Render or local) with the variables above and `WhatsApp__Enabled=true`.
+5. In **WhatsApp → Configuration → Webhook**, set the callback URL to `https://<api>/api/whatsapp/webhook`, the same verify token, click **Verify and save**, and subscribe to the **messages** field.
+6. In the app, go to Conta → WhatsApp → Conectar and send the code from your phone.
+
+The webhook needs a public HTTPS URL. Use the Render API, or a tunnel (for example `cloudflared tunnel --url http://localhost:5297`) for local tests.
+
 ## Parser behavior
 
 The parser extracts:
@@ -216,7 +273,7 @@ If the same message ID is received again, the service returns a duplicate respon
 ## Local test flow
 
 1. Start the API in Development.
-2. Log in normally and save a valid phone number in Profile.
+2. Log in normally.
 3. Generate a link code:
 
 ```powershell
@@ -226,25 +283,28 @@ Invoke-RestMethod `
   -Headers @{ Authorization = "Bearer <token>" }
 ```
 
-4. Simulate a message:
+4. Simulate the user sending the code from their phone (this links the phone):
 
 ```powershell
 Invoke-RestMethod `
   -Method Post `
   -Uri http://localhost:5297/api/dev/whatsapp/simulate `
   -ContentType "application/json" `
-  -Body '{"from":"+5531999999999","text":"Adicionar 50 em almoço","messageId":"test-001"}'
+  -Body '{"from":"+5531999999999","text":"SALGADIN-482913","messageId":"test-000"}'
 ```
 
-Use the normalized phone returned by `/api/whatsapp/status` as `from`.
+5. Simulate an expense message from the same phone:
 
-## Future Meta/Twilio steps
+```powershell
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://localhost:5297/api/dev/whatsapp/simulate `
+  -ContentType "application/json" `
+  -Body '{"from":"+5531999999999","text":"café 7,50","messageId":"test-001"}'
+```
 
-Next steps for a real integration:
+Links created before phase 1 have no `VerifiedAt` and show as disconnected until the code is sent again.
 
-1. Add provider webhook signature validation.
-2. Add provider-specific message DTO mapping.
-3. Replace `/api/dev/whatsapp/simulate` with a secured webhook endpoint.
-4. Use `WhatsAppLinkCodes` to confirm the first message from a real phone.
-5. Store provider message IDs in `WhatsAppProcessedMessages`.
-6. Add conversation state only if multi-step flows become necessary.
+## Next phases
+
+See [whatsapp-cloud-api-plan.md](whatsapp-cloud-api-plan.md): phase 2 (coxinha-effect replies and commands), phase 3 (connection card with QR code), phase 4 (production number).
