@@ -86,27 +86,27 @@ public class WhatsAppExpenseMessageParser : IWhatsAppExpenseMessageParser
     {
         if (string.IsNullOrWhiteSpace(message))
         {
-            return WhatsAppExpenseParseResult.Failure("Envie uma mensagem com valor e descricao do gasto.");
+            return WhatsAppExpenseParseResult.Failure("Escreva o que foi e quanto custou, por exemplo: café 7,50.");
         }
 
         var trimmed = message.Trim();
         var amountMatch = AmountRegex.Match(trimmed);
         if (!amountMatch.Success)
         {
-            return WhatsAppExpenseParseResult.Failure("Nao encontrei o valor do gasto. Exemplo: \"Adicionar 50 em almoco\".");
+            return WhatsAppExpenseParseResult.Failure("Não achei o valor. Escreva assim: café 7,50.");
         }
 
         var amountText = amountMatch.Value.Replace(',', '.');
         if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
         {
-            return WhatsAppExpenseParseResult.Failure("O valor informado nao parece valido.");
+            return WhatsAppExpenseParseResult.Failure("Esse valor não parece válido. Escreva assim: café 7,50.");
         }
 
         var withoutAmount = trimmed.Remove(amountMatch.Index, amountMatch.Length);
         var description = BuildDescription(withoutAmount);
         if (string.IsNullOrWhiteSpace(description))
         {
-            return WhatsAppExpenseParseResult.Failure("Nao encontrei a descricao do gasto. Exemplo: \"50 cafe\".");
+            return WhatsAppExpenseParseResult.Failure("Faltou dizer o que foi. Escreva assim: café 7,50.");
         }
 
         var category = InferCategory(description);

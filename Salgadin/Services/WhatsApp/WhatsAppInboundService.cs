@@ -136,7 +136,8 @@ public class WhatsAppInboundService : IWhatsAppInboundService
         }
         catch (BadInputException ex)
         {
-            return new(WhatsAppInboundOutcome.NotUnderstood, $"{ex.Message} {HelpExample}");
+            // As mensagens do parser ja trazem um exemplo ("Escreva assim: café 7,50").
+            return new(WhatsAppInboundOutcome.NotUnderstood, ex.Message);
         }
     }
 

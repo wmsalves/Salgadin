@@ -76,7 +76,7 @@ public class WhatsAppIntegrationTests
         var result = parser.Parse("Adicionar 50 reais");
 
         Assert.False(result.IsSuccess);
-        Assert.Contains("descricao", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("o que foi", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
