@@ -54,6 +54,7 @@ import { QuickEntry } from "../components/dashboard/QuickEntry";
 import { CoxinhaEffect } from "../components/dashboard/CoxinhaEffect";
 import { OnboardingFlow } from "../components/dashboard/OnboardingFlow";
 import { RecentActivity } from "../components/dashboard/RecentActivity";
+import { InstallAppBanner } from "../components/InstallApp";
 import { buildMonthSummary } from "../lib/monthSummary";
 import { chartCursor, chartGrid, chartTick } from "../lib/chartTheme";
 import { formatApiDate } from "../lib/dates";
@@ -719,6 +720,8 @@ export default function DashboardPage() {
           void fetchData();
         }}
       />
+
+      <InstallAppBanner />
 
       <MonthOverview
         summary={monthSummary}
