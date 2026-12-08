@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import "./styles/index.css";
+// Captura cedo o aviso de "app instalavel" do navegador (ver lib/installPrompt).
+import "./lib/installPrompt";
 import App from "./App.tsx";
 import { AuthProvider } from "./contexts/AuthProvider.tsx";
 import { ThemeProvider } from "./contexts/ThemeProvider.tsx";

@@ -13,9 +13,11 @@ import {
   MessageCircle,
   Palette,
   Phone,
+  Smartphone,
   User,
 } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
+import { InstallAppCard } from "../components/InstallApp";
 import { WhatsAppSimulationPanel } from "../components/settings/WhatsAppSimulationPanel";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
@@ -466,6 +468,7 @@ export default function ProfilePage() {
             ["perfil", "Perfil"],
             ["seguranca", "Segurança"],
             ["preferencias", "Preferências"],
+            ["app", "App"],
             ["dados", "Seus dados"],
             ["whatsapp", "WhatsApp"],
           ].map(([id, label]) => (
@@ -773,6 +776,15 @@ export default function ProfilePage() {
         </div>
 
         <div className="space-y-5 xl:space-y-6">
+          <SettingsCard
+            icon={Smartphone}
+            id="app"
+            title="App no celular"
+            description="Instale o Salgadin e registre gastos direto do ícone."
+          >
+            <InstallAppCard />
+          </SettingsCard>
+
           <SettingsCard
             icon={Database}
             id="dados"
